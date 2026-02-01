@@ -21,31 +21,88 @@ st.set_page_config(
 # Custom CSS for better UI
 st.markdown("""
 <style>
+    /* Dark Mode Global Styles */
+    .stApp {
+        background-color: #0F172A;
+        color: #F1F5F9;
+        font-family: 'Inter', sans-serif;
+    }
+    
+    /* Header Styling */
     .main-header {
-        font-size: 3rem;
-        color: #1f77b4;
+        font-size: 3.5rem;
+        background: -webkit-linear-gradient(120deg, #38BDF8, #818CF8);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-weight: 700;
         text-align: center;
         margin-bottom: 2rem;
+        letter-spacing: -1px;
     }
+    
+    /* Metric Cards - Dark Glassmorphism */
     .metric-card {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(145deg, #1E293B 0%, #0F172A 100%);
         padding: 1.5rem;
-        border-radius: 15px;
-        color: white;
+        border-radius: 16px;
+        color: #F8FAFC;
         margin: 0.5rem 0;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+        border: 1px solid #334155;
+        transition: transform 0.2s;
     }
+    .metric-card:hover {
+        transform: translateY(-5px);
+        border-color: #6366F1;
+    }
+    .metric-card h3 {
+        color: #94A3B8 !important;
+        font-size: 0.9rem !important;
+        margin-bottom: 0.5rem !important;
+    }
+    .metric-card h2 {
+        color: #38BDF8 !important;
+        font-size: 2.2rem !important;
+    }
+    
+    /* Chat Messages */
     .chat-message {
-        padding: 1rem;
-        border-radius: 10px;
-        margin: 0.5rem 0;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin: 1rem 0;
+        line-height: 1.6;
     }
     .user-message {
-        background-color: #e3f2fd;
-        border-left: 4px solid #2196f3;
+        background-color: #1E293B;
+        border-left: 4px solid #3B82F6;
+        color: #E2E8F0;
     }
     .ai-message {
-        background-color: #f3e5f5;
-        border-left: 4px solid #9c27b0;
+        background-color: #1E1B4B;
+        border-left: 4px solid #818CF8;
+        color: #E2E8F0;
+    }
+    
+    /* Streamlit Elements Override */
+    .stTextInput > div > div > input {
+        background-color: #1E293B;
+        color: white;
+        border-color: #475569;
+    }
+    .stButton > button {
+        background-color: #334155;
+        color: white;
+        border: 1px solid #475569;
+    }
+    .stButton > button:hover {
+        background-color: #475569;
+        border-color: #64748B;
+    }
+    strong {
+        color: #38BDF8;
+    }
+    h1, h2, h3, h4, h5, h6 {
+        color: #F8FAFC !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -60,6 +117,7 @@ def load_business_data():
         forecast_data = {
             'growth_percentage': 8.5,
             'total_predicted_sales_7days': 24513.46,
+            'average_daily_sales': 3501.92, # Added fallback
             'trend_status': '📈 MODERATE GROWTH',
             'risk_level': '🟡 MODERATE RISK'
         }
@@ -146,6 +204,24 @@ Your profits are growing at **{growth:+.1f}%**. Here's the situation:
 **Expected Impact:** 8-15% profit improvement over next quarter."""
 
     elif intent == 'pricing_strategy':
+        # Extract specific recommendations
+        recommendations = pricing_data.get('recommendations', [])
+        
+        # Build product list string
+        product_list = ""
+        count = 0
+        for rec in recommendations:
+            if "increase" in rec.get('Action_Item', '').lower() or "optimize" in rec.get('Recommendation', '').lower():
+                if count >= 3: break
+                product = rec.get('Product_Line', 'Unknown Product')
+                action = rec.get('Action_Item', 'Optimize price')
+                price_range = rec.get('Suggested_Price_Range', '')
+                product_list += f"{count+1}. **{product}**: {action} ({price_range})\n"
+                count += 1
+        
+        if not product_list:
+            product_list = "• No specific product recommendations available at this time."
+
         return f"""💰 **Pricing Strategy Recommendations**
 
 Based on comprehensive analysis:
@@ -155,12 +231,11 @@ Based on comprehensive analysis:
 • **{discount_ops} categories** suitable for strategic discounts
 • Current growth: {growth:+.1f}%
 
-**Pricing Opportunities:**
-1. **Premium Pricing** - {price_ops} low-elasticity products can handle 3-5% increases
-2. **Strategic Discounts** - {discount_ops} high-elasticity categories for promotions
+**Specific Product Actions:**
+{product_list}
 
 **Recommended Strategy:**
-• **Phase 1:** Test 2-3% price increases on premium products
+• **Phase 1:** Implement price increases on the products listed above
 • **Phase 2:** Launch weekend promotional campaigns
 • **Phase 3:** Evaluate and scale successful strategies
 
@@ -284,10 +359,17 @@ def main():
         """, unsafe_allow_html=True)
     
     with col2:
+        # Dynamic Forecast Calculation
+        forecast_days = st.number_input("Forecast Days", min_value=1, max_value=90, value=7, step=1)
+        
+        # Calculate revenue based on days
+        avg_daily = forecast_data.get('average_daily_sales', forecast_data.get('total_predicted_sales_7days', 0) / 7)
+        predicted_revenue = avg_daily * forecast_days
+        
         st.markdown(f"""
         <div class="metric-card">
-            <h3>💰 7-Day Forecast</h3>
-            <h2>${forecast_data.get('total_predicted_sales_7days', 0):,.0f}</h2>
+            <h3>💰 {forecast_days}-Day Forecast</h3>
+            <h2>${predicted_revenue:,.0f}</h2>
             <p>Predicted Revenue</p>
         </div>
         """, unsafe_allow_html=True)
